@@ -1,8 +1,3 @@
-.item-highlighted {
-  background-color: $primary;
-  color: $white;
-}
-
 .viking-auto-complete {
   position: relative;
 }
@@ -29,6 +24,10 @@
     cursor: pointer;
     transition: $menu-transition;
     color: $body-color;
+    &.item-highlighted {
+      background-color: $primary;
+      color: $white;
+    }
     &.is-active {
       background: $menu-item-active-color !important;
       color: $white !important;

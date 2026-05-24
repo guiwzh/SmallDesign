@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useOutlet, useLocation, matchPath } from "react-router-dom";
 import type { FC, PropsWithChildren, ReactNode } from "react";
 
@@ -10,31 +10,20 @@ interface KeepAliveLayoutProps extends PropsWithChildren {
 
 type KeepAliveContextType = Omit<Required<KeepAliveLayoutProps>, "children">;
 
-const keepElements: KeepAliveContextType["keepElements"] = {};
-
 export const KeepAliveContext = createContext<KeepAliveContextType>({
   keepPaths: [],
-  keepElements,
-  dropByPath(path: string) {
-    keepElements[path] = null;
-  },
+  keepElements: {},
+  dropByPath() {},
 });
 
 const isKeepPath = (keepPaths: Array<string | RegExp>, path: string) => {
-  let isKeep = false;
   for (let i = 0; i < keepPaths.length; i++) {
     let item = keepPaths[i];
-    if (item === path) {
-      isKeep = true;
-    }
-    if (item instanceof RegExp && item.test(path)) {
-      isKeep = true;
-    }
-    if (typeof item === "string" && item.toLowerCase() === path) {
-      isKeep = true;
-    }
+    if (item === path) return true;
+    if (item instanceof RegExp && item.test(path)) return true;
+    if (typeof item === "string" && item.toLowerCase() === path) return true;
   }
-  return isKeep;
+  return false;
 };
 
 export function useKeepOutlet() {
@@ -44,13 +33,18 @@ export function useKeepOutlet() {
   const { keepElements, keepPaths } = useContext(KeepAliveContext);
   const isKeep = isKeepPath(keepPaths, location.pathname);
 
-  if (isKeep) {
-    keepElements![location.pathname] = element;
-  }
+  const keepElementsRef = useRef(keepElements);
+  keepElementsRef.current = keepElements;
+
+  useEffect(() => {
+    if (isKeep && element) {
+      keepElementsRef.current[location.pathname] = element;
+    }
+  });
 
   return (
     <>
-      {Object.entries(keepElements).map(([pathname, element]) => (
+      {Object.entries(keepElements).map(([pathname, el]) => (
         <div
           key={pathname}
           style={{
@@ -62,7 +56,7 @@ export function useKeepOutlet() {
           className="keep-alive-page"
           hidden={!matchPath(location.pathname, pathname)}
         >
-          {element}
+          {el}
         </div>
       ))}
       {!isKeep && element}
@@ -71,15 +65,18 @@ export function useKeepOutlet() {
 }
 
 const KeepAliveLayout: FC<KeepAliveLayoutProps> = (props) => {
-  const { keepPaths, ...other } = props;
+  const { keepPaths, children } = props;
 
-  const { keepElements, dropByPath } = useContext(KeepAliveContext);
+  const [keepElements] = useState<Record<string, ReactNode>>({});
+
+  const dropByPath = (path: string) => {
+    delete keepElements[path];
+  };
 
   return (
-    <KeepAliveContext.Provider
-      value={{ keepPaths, keepElements, dropByPath }}
-      {...other}
-    />
+    <KeepAliveContext.Provider value={{ keepPaths, keepElements, dropByPath }}>
+      {children}
+    </KeepAliveContext.Provider>
   );
 };
 

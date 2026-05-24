@@ -1,0 +1,27 @@
+# Source
+src/
+public/
+example/
+
+# Config
+.vscode/
+tsconfig.json
+tsconfig.build.json
+tsup.config.ts
+.eslintrc*
+.prettierrc*
+
+# Dev files
+*.test.tsx
+*.test.ts
+setupTests.ts
+App.tsx
+AppRouter.tsx
+Guang.tsx
+
+# Misc
+node_modules/
+.git/
+.gitignore
+TODO.md
+img2.png

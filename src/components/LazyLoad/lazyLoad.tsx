@@ -35,22 +35,22 @@ const Lazyload: FC<LazyloadProps> = (props) => {
 
   const elementObserver = useRef<IntersectionObserver>();
 
-  function lazyLoadHandler(entries: IntersectionObserverEntry[]) {
-    const [entry] = entries;
-    const { isIntersecting } = entry;
+  useEffect(() => {
+    function lazyLoadHandler(entries: IntersectionObserverEntry[]) {
+      const [entry] = entries;
+      const { isIntersecting } = entry;
 
-    if (isIntersecting) {
-      setVisible(true);
-      onContentVisible?.();
+      if (isIntersecting) {
+        setVisible(true);
+        onContentVisible?.();
 
-      const node = containerRef.current;
-      if (node && node instanceof HTMLElement) {
-        elementObserver.current?.unobserve(node);
+        const node = containerRef.current;
+        if (node && node instanceof HTMLElement) {
+          elementObserver.current?.unobserve(node);
+        }
       }
     }
-  }
 
-  useEffect(() => {
     const options = {
       rootMargin: typeof offset === "number" ? `${offset}px` : offset || "0px",
       threshold: 0,
@@ -71,7 +71,7 @@ const Lazyload: FC<LazyloadProps> = (props) => {
         elementObserver.current?.unobserve(node);
       }
     };
-  }, []);
+  }, [offset, onContentVisible]);
 
   const styles = { height, width, ...style };
 

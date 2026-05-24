@@ -6,33 +6,35 @@ import classNames from 'classnames';
 import useClickOutside from '../../hooks/useClickOutside';
 export interface DataSourceType {
     value: string;
-    [key: string]: any;
+    [key: string]: unknown;
   }
 // export type DataSourceType<T = {}> = T & DataSourceObject
 
-export interface AutoCompletProps extends Omit<InputProps,'onSelect' | 'onChange'> {
+export interface AutoCompletProps extends Omit<InputProps,'onSelect' | 'onChange' | 'value'> {
+    value?: string;
     fetchSuggestions: (string: string) => DataSourceType[] | Promise<DataSourceType[]>;
     onSelect?: (item: DataSourceType) => void;
     onChange?: (str:string) => void;
     onEnterDown?: (item: DataSourceType) => void;
+    onError?: (error: unknown) => void;
     renderOption?: (item: DataSourceType) => ReactElement;
     debounceTime?: number;
     expireTime?: number;
 }
 
 export const AutoComplete: FC<AutoCompletProps> = (props) => {
-    const {value,fetchSuggestions,onSelect,onChange,onEnterDown,renderOption,style,debounceTime=300,expireTime=3600000,...restprops} = props;
+    const {value,fetchSuggestions,onSelect,onChange,onEnterDown,onError,renderOption,style,debounceTime=300,expireTime=3600000,...restprops} = props;
 
-    const [inputValue,setInputValue] = useState(value);
+    const [inputValue,setInputValue] = useState(value || '');
     const [suggestions,setSuggestions] = useState<DataSourceType[]>([]);
     const [loading, setloading] = useState(false);
     const [highlightIndex,sethighlightIndex]= useState(-1);
     const [isFocus,setisFocus] = useState(true);
 
-    const componentRef = useRef<HTMLDivElement>(null);//获取组件的Dom节点
-    const triggerSearch = useRef(false);//解决select后，再次触发fetchsuggestion的问题
-    const fetchId = useRef(0);//解决竞态问题
-    const intialInputvalue = useRef(value as string);//记录当前输入框不是通过Arraydown与Arrayup方法改变时的值
+    const componentRef = useRef<HTMLDivElement>(null);
+    const triggerSearch = useRef(false);
+    const fetchId = useRef(0);
+    const intialInputvalue = useRef(value || '');//记录当前输入框不是通过Arraydown与Arrayup方法改变时的值
     const debouncedValue = useDebounce(inputValue,debounceTime);//使用该hooks，将inputValue的值进行防抖处理
     useClickOutside(componentRef,()=>{setisFocus(false)});//使用该hooks，使得点击组件外部时，将suggestions清空
     useEffect(()=>{
@@ -57,7 +59,7 @@ export const AutoComplete: FC<AutoCompletProps> = (props) => {
                             localStorage.setItem(debouncedValue, JSON.stringify(item))
                         }
                     }catch (e){
-                        alert(e)
+                        onError?.(e)
                         setloading(false)
                         setSuggestions([])
                     }
@@ -86,7 +88,7 @@ export const AutoComplete: FC<AutoCompletProps> = (props) => {
         }
         getData()
         
-    },[debouncedValue])
+    },[debouncedValue, fetchSuggestions, expireTime, onError])
 
     const handleChange = (e:ChangeEvent<HTMLInputElement>)=>{
         const value= e.target.value.trim();
@@ -157,12 +159,12 @@ export const AutoComplete: FC<AutoCompletProps> = (props) => {
                 break
          }
     }
-    const handleClick = (e:any) => {
+    const handleClick = (e: React.MouseEvent<HTMLInputElement>) => {
         setisFocus(true)
     }
     const generateDropdown = () => {
         return (
-            <ul className="viking-suggestion-list">
+            <ul className="viking-suggestion-list" role="listbox" id="suggestion-listbox">
                 {suggestions.map((item,index)=>{
                     const cnames= classNames('suggestion-item',{
                         'item-highlighted':index===highlightIndex
@@ -171,6 +173,9 @@ export const AutoComplete: FC<AutoCompletProps> = (props) => {
                         <li key={index} 
                             onClick={()=>handleSelect(item)}
                             className={cnames}
+                            role="option"
+                            id={`suggestion-item-${index}`}
+                            aria-selected={index===highlightIndex}
                         >
                         {renderOption ? renderOption(item) : item.value}
                         </li>
@@ -180,6 +185,7 @@ export const AutoComplete: FC<AutoCompletProps> = (props) => {
             </ul>
         )
     };
+    const showSuggestions = isFocus && suggestions.length > 0;
     return (
         <div className='viking-auto-complete' style={style} ref={componentRef}>
             <Input 
@@ -188,9 +194,14 @@ export const AutoComplete: FC<AutoCompletProps> = (props) => {
                 {...restprops}
                 onKeyDown={handleKeyDown} 
                 onClick={handleClick}
+                aria-expanded={showSuggestions}
+                aria-autocomplete="list"
+                aria-controls={showSuggestions ? "suggestion-listbox" : undefined}
+                aria-activedescendant={highlightIndex >= 0 ? `suggestion-item-${highlightIndex}` : undefined}
+                role="combobox"
             />
             {isFocus && loading && <ul><Icon icon="spinner" spin></Icon>loading...</ul>}
-            {isFocus && suggestions.length>0 && generateDropdown()}
+            {showSuggestions && generateDropdown()}
         </div>
     )
 }

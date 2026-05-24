@@ -41,12 +41,16 @@ export const Menu: React.FC<MenuProps> = (props) => {
     };//通过useContext将当前菜单的index、onSelect、mode、defaultOpenSubMenus传递给子组件
     const renderChildren = () => {
         return Children.map(children, (child,index) => { 
-            const childElement = child as React.FunctionComponentElement<MenuItemProps>;//类型断言成FC，以此能够获取子组件的type属性，然后获取到displayName，从而能判断包裹的子组件是否是MenuItem或SubMenu，如果不是则报错。
-            const {displayName}=childElement.type
+            const childElement = child as React.FunctionComponentElement<MenuItemProps>;
+            if (typeof child !== 'object' || child === null) {
+                console.error("Warning: Menu has a child which is not a MenuItem component")
+                return null
+            }
+            const displayName = childElement.type?.displayName
             if(displayName === "MenuItem" || displayName === "SubMenu"){
                 return React.cloneElement(childElement, {
                     index: index.toString()
-                })//通过将该map函数中的index添加到子组件中，以此来判断自己是第几个导航元素
+                })
             }else{
                 console.error("Warning: Menu has a child which is not a MenuItem component")
             }
@@ -58,7 +62,7 @@ export const Menu: React.FC<MenuProps> = (props) => {
         "menu-horizontal": mode !== "vertical",
     });
     return (
-        <ul className={classes} style={style}>
+        <ul className={classes} style={style} role="menubar">
             <MenuContext.Provider value={passedContext}>
             {renderChildren()}
             </MenuContext.Provider>

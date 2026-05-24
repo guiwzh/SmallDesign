@@ -1,5 +1,4 @@
 import { useState, FC, Children, cloneElement } from "react";
-import { flushSync } from "react-dom";
 
 interface VirtualListProps {
   containerHeight: number;
@@ -47,11 +46,7 @@ const VirtualList: FC<VirtualListProps> = ({
     <div
       style={{ height: containerHeight, overflow: "auto" }}
       onScroll={(e) => {
-        requestAnimationFrame(() => {
-          flushSync(() => {
-            setScrollTop((e.target as HTMLDivElement).scrollTop);
-          });
-        });
+        setScrollTop((e.target as HTMLDivElement).scrollTop);
       }}
     >
       <div style={{ height: contentHeight }}>

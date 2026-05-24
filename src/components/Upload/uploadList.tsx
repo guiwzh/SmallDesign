@@ -14,7 +14,6 @@ export const UploadList: FC<UploadListProps> = (props) => {
     onRemove,
     style
   } = props
-  console.log('firelist', fileList)
   return (
     <ul className="viking-upload-list" style={style}>
       {fileList.map(item => {

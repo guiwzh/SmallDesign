@@ -24,8 +24,18 @@ const Signature: FC<SignatureProps> = ({
 
   useEffect(() => {
     ctx.current = canvas.current?.getContext("2d") as CanvasRenderingContext2D;
-    updateStrokeStyle();
   }, []);
+
+  useEffect(() => {
+    if (!ctx.current) return;
+    if (strokeStyle === "pen") {
+      ctx.current.lineWidth = 2;
+      ctx.current.lineCap = "round";
+    } else if (strokeStyle === "brush") {
+      ctx.current.lineWidth = 5;
+      ctx.current.lineCap = "round";
+    }
+  }, [strokeStyle]);
 
   const startDrawing = (
     e: React.MouseEvent<HTMLCanvasElement> & React.TouchEvent<HTMLCanvasElement>
@@ -78,18 +88,8 @@ const Signature: FC<SignatureProps> = ({
     return { offsetX, offsetY };
   };
 
-  const updateStrokeStyle = () => {
-    if (strokeStyle === "pen") {
-      ctx.current!.lineWidth = 2; // 细线条
-      ctx.current!.lineCap = "round"; // 线条末端圆角
-    } else if (strokeStyle === "brush") {
-      ctx.current!.lineWidth = 5; // 粗线条
-      ctx.current!.lineCap = "round"; // 线条末端圆角
-    }
-  };
   const handleStrokeStyle = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setStrokeStyle(e.target.value);
-    updateStrokeStyle();
   };
   const handleSave = () => {
     const dataURL = canvas.current?.toDataURL();
@@ -112,14 +112,18 @@ const Signature: FC<SignatureProps> = ({
         width={width}
         height={height}
         className="viking-signature"
+        aria-label="签名画布"
+        role="img"
       ></canvas>
 
       <div className="controls" style={{ width }}>
-        <select onChange={handleStrokeStyle}>
+        <label htmlFor="stroke-style-select">笔触样式</label>
+        <select id="stroke-style-select" onChange={handleStrokeStyle}>
           <option value="pen">钢笔</option>
           <option value="brush">毛笔</option>
         </select>
         <button
+          type="button"
           onClick={() =>
             ctx.current!.clearRect(
               0,
@@ -131,7 +135,7 @@ const Signature: FC<SignatureProps> = ({
         >
           清空
         </button>
-        <button onClick={handleSave}>保存</button>
+        <button type="button" onClick={handleSave}>保存</button>
       </div>
     </>
   );

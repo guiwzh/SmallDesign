@@ -9,7 +9,7 @@ interface BaseButtonProps  {
     className ?: string;
     disabled?: boolean;
     size?: ButtonSize;
-    btnType: ButtonType;
+    btnType?: ButtonType;
     href?: string;
 }
 

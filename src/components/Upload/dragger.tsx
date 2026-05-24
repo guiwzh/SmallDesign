@@ -1,4 +1,4 @@
-import React, { FC, useState, DragEvent, ReactNode } from 'react'
+import React, { FC, useState, DragEvent, ReactNode, useRef } from 'react'
 import classNames from 'classnames'
 
 interface DraggerProps {
@@ -10,6 +10,7 @@ interface DraggerProps {
 export const Dragger: FC<DraggerProps> = (props) => {
   const { onFile, children, style} = props
   const [ dragOver, setDragOver ] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const klass = classNames('viking-uploader-dragger', {
     'is-dragover': dragOver
   })
@@ -22,6 +23,12 @@ export const Dragger: FC<DraggerProps> = (props) => {
     e.preventDefault()
     setDragOver(over)
   }
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      fileInput.current?.click()
+    }
+  }
   return (
     <div 
       className={klass}
@@ -29,7 +36,22 @@ export const Dragger: FC<DraggerProps> = (props) => {
       onDragLeave={e => { handleDrag(e, false)}}
       onDrop={handleDrop}
       style={style}
+      role="button"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      aria-label="拖拽上传区域"
     >
+      <input
+        type="file"
+        ref={fileInput}
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          if (e.target.files) {
+            onFile(e.target.files)
+            e.target.value = ''
+          }
+        }}
+      />
       {children}
     </div>
   )

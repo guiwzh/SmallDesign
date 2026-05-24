@@ -1,5 +1,5 @@
 import { ChangeEvent, FC, ReactNode, useRef, useState } from "react";
-import axios, { CancelTokenSource } from "axios";
+import axios from "axios";
 
 import UploadList from "../Upload/uploadList";
 import Button from "../Button/button";
@@ -15,8 +15,8 @@ export interface UploadFile {
   percent?: number;
   error?: any;
 }
-export interface sourceDict {
-  [key: string]: CancelTokenSource;
+export interface AbortControllerDict {
+  [key: string]: AbortController;
 }
 
 export interface UploadProps {
@@ -27,9 +27,10 @@ export interface UploadProps {
   onError?: (err: any, file: UploadFile) => void;
   onChange?: (file: UploadFile) => void;
   onRemove?: (file: UploadFile) => void;
-  headers?: { [key: string]: any };
+  onExceed?: (message: string) => void;
+  headers?: Record<string, string>;
   name?: string;
-  data?: { [key: string]: any };
+  data?: Record<string, string | Blob>;
   withCredentials?: boolean;
   accept?: string;
   multiple?: boolean;
@@ -53,6 +54,7 @@ export const Upload: FC<UploadProps> = (props) => {
     onError,
     onChange,
     onRemove,
+    onExceed,
     name = "file",
     headers,
     data,
@@ -71,7 +73,7 @@ export const Upload: FC<UploadProps> = (props) => {
   } = props;
 
   const fileInput = useRef<HTMLInputElement>(null);
-  const sourceRecord = useRef<sourceDict>({}); //记录每个文件的上传请求的cancelTokenSource
+  const abortRecord = useRef<AbortControllerDict>({});
   const FileRecord = useRef(new Set<string>()); //记录需要上传的文件名
   const [fileList, setFileList] = useState<UploadFile[]>([]);
 
@@ -81,7 +83,7 @@ export const Upload: FC<UploadProps> = (props) => {
 
   const uploadFiles = (files: FileList) => {
     if (maxnum && files.length > maxnum) {
-      alert(`文件数量不能超过${maxnum}`);
+      onExceed?.(`文件数量不能超过${maxnum}`);
       return;
     }
 
@@ -116,9 +118,10 @@ export const Upload: FC<UploadProps> = (props) => {
         }
       }
     }
-    function dealFile(file: File): [UploadFile, FormData, CancelTokenSource] {
+    let uidCounter = 0;
+    function dealFile(file: File): [UploadFile, FormData, AbortController] {
       let _file: UploadFile = {
-        uid: Date.now() + "upload-file",
+        uid: `upload-file-${Date.now()}-${uidCounter++}`,
         size: file.size,
         name: file.name,
         percent: 0,
@@ -129,7 +132,6 @@ export const Upload: FC<UploadProps> = (props) => {
         let isSame = false;
         for (let i = 0; i < prevList.length; i++) {
           if (prevList[i].name === _file.name) {
-            //判断FileList中是否存在该上传文件， 若存在则更新该文件
             prevList[i] = _file;
             isSame = true;
           }
@@ -142,15 +144,15 @@ export const Upload: FC<UploadProps> = (props) => {
       formData.append(name || "file", file);
       data &&
         Object.keys(data).forEach((key) => formData.append(key, data[key]));
-      const source = axios.CancelToken.source();
-      sourceRecord.current = { ...sourceRecord.current, [_file.uid]: source }; //构建uid与source的键值对的对象
+      const controller = new AbortController();
+      abortRecord.current = { ...abortRecord.current, [_file.uid]: controller };
 
-      return [_file, formData, source];
+      return [_file, formData, controller];
     }
     const post = (
       _file: UploadFile,
       formData: FormData,
-      source: CancelTokenSource,
+      controller: AbortController,
       try_nums: number
     ): Promise<string> => {
       return new Promise((resolve) => {
@@ -161,7 +163,7 @@ export const Upload: FC<UploadProps> = (props) => {
               "Content-Type": "multipart/form-data",
             },
             withCredentials,
-            cancelToken: source.token,
+            signal: controller.signal,
             onUploadProgress: (e) => {
               let percentage = Math.floor((e.loaded * 100) / e.total! || 0);
               if (percentage < 100) {
@@ -185,17 +187,16 @@ export const Upload: FC<UploadProps> = (props) => {
           })
           .catch((err) => {
             if (axios.isCancel(err)) {
-              console.log(`${_file.name}${err.message}`);
               resolve("cancel");
             } else {
               if (try_nums < failednums) {
-                const [_file_new, formData, source] = dealFile(_file.raw!);
+                const [_file_new, formData, controller] = dealFile(_file.raw!);
                 AskTask([
-                  () => post(_file_new, formData, source, try_nums + 1),
+                  () => post(_file_new, formData, controller, try_nums + 1),
                   _file.name,
                 ]);
               }
-              updateFileList(_file, { status: "error", error: err }); //若上一个判断条件执行了post，则此次updateFileList会失效，因为不存在相同的uid
+              updateFileList(_file, { status: "error", error: err });
               _file.status = "error";
               _file.error = err;
               onError?.(err, _file);
@@ -209,7 +210,7 @@ export const Upload: FC<UploadProps> = (props) => {
     let postFiles = Array.from(files);
     postFiles.forEach((file) => {
       if (maxsize && file.size > maxsize * 1024 * 1024) {
-        alert(`文件大小不能超过${maxsize}Mb`);
+        onExceed?.(`文件大小不能超过${maxsize}Mb`);
         return;
       }
 
@@ -255,8 +256,8 @@ export const Upload: FC<UploadProps> = (props) => {
     setFileList((prevList) => {
       return prevList.filter((item) => item.uid !== file.uid);
     });
-    sourceRecord.current[file.uid]?.cancel("取消上传");
-    delete sourceRecord.current[file.uid];
+    abortRecord.current[file.uid]?.abort();
+    delete abortRecord.current[file.uid];
     FileRecord.current.delete(file.name);
     onRemove?.(file);
   };

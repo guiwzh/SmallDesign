@@ -24,8 +24,24 @@ const MenuItem: React.FC<MenuItemProps> = (props) => {
             context.onSelect(index,e)
         }
        }
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            if (context.onSelect && !disabled && index){
+                context.onSelect(index, e as unknown as React.MouseEvent)
+            }
+        }
+    }
     return (
-        <li className={classes} style={style} onClick={handleClick}>
+        <li
+            className={classes}
+            style={style}
+            onClick={handleClick}
+            onKeyDown={handleKeyDown}
+            role="menuitem"
+            tabIndex={disabled ? -1 : 0}
+            aria-disabled={disabled}
+        >
             {children}
         </li>
 )

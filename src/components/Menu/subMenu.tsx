@@ -1,4 +1,4 @@
-import React,{ FC, useContext, useState, FunctionComponentElement, ReactNode } from 'react'
+import React,{ FC, useContext, useState, useRef, FunctionComponentElement, ReactNode } from 'react'
 import classNames from 'classnames'
 import { MenuContext } from './menu'
 import { MenuItemProps } from './menuItem'
@@ -24,18 +24,17 @@ export const SubMenu: FC<SubMenuProps> = ({ index, title, children, className}) 
     'is-opened': menuOpen,
     'is-vertical': context.mode === 'vertical'
   })
-  console.log(classes)
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault()
     setOpen(!menuOpen)
   }
-  let timer: any
+  const timer = useRef<ReturnType<typeof setTimeout>>()
   const handleMouse = (e: React.MouseEvent, toggle: boolean) => {
-    clearTimeout(timer)
+    clearTimeout(timer.current)
     e.preventDefault()
-    timer = setTimeout(() => {
+    timer.current = setTimeout(() => {
       setOpen(toggle)
-    }, 300)//设置一个300ms的Monse移入移出的延时执行（防抖）
+    }, 300)
   }
   const clickEvents = context.mode === 'vertical' ? {
     onClick: handleClick
