@@ -1,7 +1,10 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: {
+    index: 'src/lib.ts',
+    keepalive: 'src/keepalive.ts',
+  },
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,
@@ -11,7 +14,6 @@ export default defineConfig({
     'react',
     'react-dom',
     'react-router-dom',
-    'axios',
   ],
   outDir: 'dist',
 })

@@ -1,5 +1,4 @@
 import { ChangeEvent, FC, ReactNode, useRef, useState } from "react";
-import axios from "axios";
 
 import UploadList from "../Upload/uploadList";
 import Button from "../Button/button";
@@ -15,13 +14,27 @@ export interface UploadFile {
   percent?: number;
   error?: any;
 }
-export interface AbortControllerDict {
-  [key: string]: AbortController;
+
+export interface UploadRequestOptions {
+  action: string;
+  file: File;
+  filename: string;
+  headers?: Record<string, string>;
+  data?: Record<string, string | Blob>;
+  withCredentials?: boolean;
+  onProgress: (percent: number) => void;
+  onSuccess: (response: any) => void;
+  onError: (error: any) => void;
+}
+
+export interface UploadRequestReturn {
+  abort: () => void;
 }
 
 export interface UploadProps {
   action: string;
   beforeUpload?: (file: File) => boolean | Promise<File>;
+  customRequest?: (options: UploadRequestOptions) => UploadRequestReturn;
   onprogress?: (percentage: number, file: UploadFile) => void;
   onSuccess?: (data: any, file: UploadFile) => void;
   onError?: (err: any, file: UploadFile) => void;
@@ -45,10 +58,70 @@ export interface UploadProps {
   limit?: number;
 }
 
+function defaultRequest(options: UploadRequestOptions): UploadRequestReturn {
+  const { action, file, filename, headers, data, withCredentials, onProgress, onSuccess, onError } = options;
+
+  const formData = new FormData();
+  formData.append(filename, file);
+  if (data) {
+    Object.keys(data).forEach((key) => formData.append(key, data[key]));
+  }
+
+  const xhr = new XMLHttpRequest();
+
+  xhr.upload.addEventListener("progress", (e) => {
+    if (e.lengthComputable) {
+      const percent = Math.floor((e.loaded * 100) / e.total);
+      onProgress(percent);
+    }
+  });
+
+  xhr.addEventListener("load", () => {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      let response: any;
+      try {
+        response = JSON.parse(xhr.responseText);
+      } catch {
+        response = xhr.responseText;
+      }
+      onSuccess(response);
+    } else {
+      onError(new Error(`Upload failed with status ${xhr.status}`));
+    }
+  });
+
+  xhr.addEventListener("error", () => {
+    onError(new Error("Upload failed due to network error"));
+  });
+
+  xhr.addEventListener("abort", () => {
+    // silently handle abort
+  });
+
+  xhr.open("POST", action, true);
+
+  if (headers) {
+    Object.keys(headers).forEach((key) => {
+      xhr.setRequestHeader(key, headers[key]);
+    });
+  }
+
+  if (withCredentials) {
+    xhr.withCredentials = true;
+  }
+
+  xhr.send(formData);
+
+  return {
+    abort: () => xhr.abort(),
+  };
+}
+
 export const Upload: FC<UploadProps> = (props) => {
   const {
     action,
     beforeUpload,
+    customRequest,
     onprogress,
     onSuccess,
     onError,
@@ -73,9 +146,11 @@ export const Upload: FC<UploadProps> = (props) => {
   } = props;
 
   const fileInput = useRef<HTMLInputElement>(null);
-  const abortRecord = useRef<AbortControllerDict>({});
-  const FileRecord = useRef(new Set<string>()); //记录需要上传的文件名
+  const abortRecord = useRef<Record<string, UploadRequestReturn>>({});
+  const FileRecord = useRef(new Set<string>());
   const [fileList, setFileList] = useState<UploadFile[]>([]);
+
+  const request = customRequest || defaultRequest;
 
   const handleClick = () => {
     fileInput.current?.click();
@@ -89,38 +164,38 @@ export const Upload: FC<UploadProps> = (props) => {
 
     let concurrency = 0;
     const queue: Array<[() => void, string]> = [];
-    function AskTask(task: [() => Promise<any>, string]) {
-      return new Promise(() => {
-        const executeRequest = () => {
-          concurrency++;
-          task[0]().then(() => {
-            concurrency--;
-            nextTask();
-          });
-        };
-        if (concurrency < limit) {
-          executeRequest();
-        } else {
-          queue.push([executeRequest, task[1]]);
-        }
-      });
+
+    function askTask(task: [() => Promise<any>, string]) {
+      const executeRequest = () => {
+        concurrency++;
+        task[0]().then(() => {
+          concurrency--;
+          nextTask();
+        });
+      };
+      if (concurrency < limit) {
+        executeRequest();
+      } else {
+        queue.push([executeRequest, task[1]]);
+      }
     }
+
     function nextTask() {
       if (concurrency < limit && queue.length > 0) {
         while (queue.length > 0) {
           const [task, fileName] = queue.shift()!;
-
           if (FileRecord.current.has(fileName)) {
-            //判断该文件的上传需求是否已被取消
             task();
             break;
           }
         }
       }
     }
+
     let uidCounter = 0;
-    function dealFile(file: File): [UploadFile, FormData, AbortController] {
-      let _file: UploadFile = {
+
+    function dealFile(file: File): UploadFile {
+      const _file: UploadFile = {
         uid: `upload-file-${Date.now()}-${uidCounter++}`,
         size: file.size,
         name: file.name,
@@ -136,78 +211,56 @@ export const Upload: FC<UploadProps> = (props) => {
             isSame = true;
           }
         }
-        if (isSame) return prevList;
+        if (isSame) return [...prevList];
         return [_file, ...prevList];
       });
-
-      const formData = new FormData();
-      formData.append(name || "file", file);
-      data &&
-        Object.keys(data).forEach((key) => formData.append(key, data[key]));
-      const controller = new AbortController();
-      abortRecord.current = { ...abortRecord.current, [_file.uid]: controller };
-
-      return [_file, formData, controller];
+      return _file;
     }
-    const post = (
-      _file: UploadFile,
-      formData: FormData,
-      controller: AbortController,
-      try_nums: number
-    ): Promise<string> => {
+
+    const post = (_file: UploadFile, tryNums: number): Promise<string> => {
       return new Promise((resolve) => {
-        axios
-          .post(action, formData, {
-            headers: {
-              ...headers,
-              "Content-Type": "multipart/form-data",
-            },
-            withCredentials,
-            signal: controller.signal,
-            onUploadProgress: (e) => {
-              let percentage = Math.floor((e.loaded * 100) / e.total! || 0);
-              if (percentage < 100) {
-                updateFileList(_file, {
-                  percent: percentage,
-                  status: "uploading",
-                });
-                _file.status = "uploading";
-                _file.percent = percentage;
-                onprogress?.(percentage, _file);
-              }
-            },
-          })
-          .then((res) => {
-            updateFileList(_file, { status: "success", response: res.data });
+        const requestReturn = request({
+          action,
+          file: _file.raw!,
+          filename: name || "file",
+          headers,
+          data,
+          withCredentials,
+          onProgress: (percent) => {
+            if (percent < 100) {
+              updateFileList(_file, { percent, status: "uploading" });
+              _file.status = "uploading";
+              _file.percent = percent;
+              onprogress?.(percent, _file);
+            }
+          },
+          onSuccess: (response) => {
+            updateFileList(_file, { status: "success", response });
             _file.status = "success";
-            _file.response = res.data;
-            onSuccess?.(res.data, _file);
+            _file.response = response;
+            onSuccess?.(response, _file);
             onChange?.(_file);
             resolve("success");
-          })
-          .catch((err) => {
-            if (axios.isCancel(err)) {
-              resolve("cancel");
-            } else {
-              if (try_nums < failednums) {
-                const [_file_new, formData, controller] = dealFile(_file.raw!);
-                AskTask([
-                  () => post(_file_new, formData, controller, try_nums + 1),
-                  _file.name,
-                ]);
-              }
-              updateFileList(_file, { status: "error", error: err });
-              _file.status = "error";
-              _file.error = err;
-              onError?.(err, _file);
-              onChange?.(_file);
-
-              resolve("failed");
+          },
+          onError: (err) => {
+            if (tryNums < failednums) {
+              const newFile = dealFile(_file.raw!);
+              askTask([() => post(newFile, tryNums + 1), _file.name]);
             }
-          });
+            updateFileList(_file, { status: "error", error: err });
+            _file.status = "error";
+            _file.error = err;
+            onError?.(err, _file);
+            onChange?.(_file);
+            resolve("failed");
+          },
+        });
+
+        abortRecord.current[_file.uid] = requestReturn;
       });
     };
-    let postFiles = Array.from(files);
+
+    const postFiles = Array.from(files);
     postFiles.forEach((file) => {
       if (maxsize && file.size > maxsize * 1024 * 1024) {
         onExceed?.(`文件大小不能超过${maxsize}Mb`);
@@ -216,22 +269,23 @@ export const Upload: FC<UploadProps> = (props) => {
 
       FileRecord.current.add(file.name);
       if (!beforeUpload) {
-        const [_file, formData, source] = dealFile(file);
-        AskTask([() => post(_file, formData, source, 0), file.name]);
+        const _file = dealFile(file);
+        askTask([() => post(_file, 0), file.name]);
       } else {
         const result = beforeUpload(file);
         if (result && result instanceof Promise) {
-          result.then((processedFile) => {
-            const [_file, formData, source] = dealFile(file);
-            AskTask([() => post(_file, formData, source, 0), file.name]);
+          result.then(() => {
+            const _file = dealFile(file);
+            askTask([() => post(_file, 0), file.name]);
           });
         } else if (result) {
-          const [_file, formData, source] = dealFile(file);
-          AskTask([() => post(_file, formData, source, 0), file.name]);
+          const _file = dealFile(file);
+          askTask([() => post(_file, 0), file.name]);
         }
       }
     });
   };
+
   const updateFileList = (
     updateFile: UploadFile,
     uploadobj: Partial<UploadFile>
@@ -248,10 +302,11 @@ export const Upload: FC<UploadProps> = (props) => {
     if (files) {
       uploadFiles(files);
       if (fileInput.current) {
-        fileInput.current.value = ""; //上传完清空文件
+        fileInput.current.value = "";
       }
     }
   };
+
   const handleRemove = (file: UploadFile) => {
     setFileList((prevList) => {
       return prevList.filter((item) => item.uid !== file.uid);
@@ -261,6 +316,7 @@ export const Upload: FC<UploadProps> = (props) => {
     FileRecord.current.delete(file.name);
     onRemove?.(file);
   };
+
   return (
     <div className="viking-upload-component">
       {drag ? (

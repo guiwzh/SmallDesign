@@ -1,6 +1,6 @@
 {
   "name": "@guiwzh/small-design",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A lightweight React component library",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
@@ -16,6 +16,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./keepalive": {
+      "import": {
+        "types": "./dist/keepalive.d.mts",
+        "default": "./dist/keepalive.mjs"
+      },
+      "require": {
+        "types": "./dist/keepalive.d.ts",
+        "default": "./dist/keepalive.cjs"
+      }
+    },
     "./dist/index.css": "./dist/index.css"
   },
   "files": [
@@ -25,9 +35,7 @@
     "dist/**/*.css"
   ],
   "scripts": {
-    "start": "react-scripts start",
     "build": "tsup && sass ./src/styles/index.scss ./dist/index.css --no-source-map",
-    "test": "react-scripts test",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -37,18 +45,14 @@
     "library",
     "typescript"
   ],
-  "author": "guiwz",
+  "author": "guiwzh",
   "license": "MIT",
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "axios": ">=1.0.0",
     "react-router-dom": ">=6.0.0"
   },
   "peerDependenciesMeta": {
-    "axios": {
-      "optional": true
-    },
     "react-router-dom": {
       "optional": true
     }
@@ -61,39 +65,14 @@
     "@fortawesome/react-fontawesome": "^0.2.2"
   },
   "devDependencies": {
-    "@testing-library/jest-dom": "^5.17.0",
-    "@testing-library/react": "^13.4.0",
-    "@testing-library/user-event": "^13.5.0",
-    "@types/jest": "^27.5.2",
-    "@types/node": "^16.18.103",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@types/react-transition-group": "^4.4.10",
-    "axios": "^1.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.2",
-    "react-scripts": "5.0.1",
     "sass": "^1.77.8",
     "tsup": "^8.5.1",
     "typescript": "^4.9.5"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
   }
 }
