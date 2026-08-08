@@ -1,0 +1,70 @@
+// 组件运行所需的最小基线样式。
+//
+// 这里刻意只作用于本库自己的类名，不写任何裸元素选择器。
+// 之前 index.css 里 @import 的是一整份 Bootstrap Reboot（561 行，含 body / h1~h6 /
+// a / ul / img / table 等 72 条全局规则），使用方只要引一次样式，全站排版就被改写了。
+// 那份 reset 现已单独产出为 dist/reset.css，需要的人自行引入。
+
+// 1. box-sizing
+// .viking-input-inner（width:100% + padding + border）和 .viking-uploader-dragger
+// （固定宽高 + padding + border）都是按 border-box 量的，缺了会直接撑破布局。
+.btn,
+.viking-menu,
+.viking-submenu,
+.viking-suggestion-list,
+.viking-auto-complete,
+.viking-input-wrapper,
+.viking-input-inner,
+.viking-upload-component,
+.viking-upload-list,
+.viking-uploader-dragger,
+.viking-progress-bar,
+.viking-icon {
+  &,
+  &::before,
+  &::after {
+    box-sizing: border-box;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+// 2. button 元素默认不继承页面字体；<a class="btn"> 默认带下划线
+.btn {
+  margin: 0;
+  font-family: inherit;
+  text-transform: none;
+  text-decoration: none;
+  overflow: visible;
+
+  &:hover,
+  &:focus {
+    text-decoration: none;
+  }
+}
+
+button.btn {
+  -webkit-appearance: button; //iOS 上避免被渲染成圆角原生按钮
+}
+
+// 3. 这几个列表原先靠全局 ul reset 去掉浏览器默认外边距
+.viking-menu,
+.viking-submenu,
+.viking-suggestion-list,
+.viking-upload-list {
+  margin-top: 0;
+}
+
+.viking-submenu,
+.viking-suggestion-list {
+  margin-bottom: 0;
+}
+
+// 4. 部分浏览器给表单控件带默认外边距
+.viking-input-inner {
+  margin: 0;
+}

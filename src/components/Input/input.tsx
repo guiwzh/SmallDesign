@@ -1,16 +1,15 @@
 import React, { ReactElement, InputHTMLAttributes, forwardRef } from 'react'
 import classNames from 'classnames'
-import { IconProp } from '@fortawesome/fontawesome-svg-core'
-import Icon from '../Icon/icon'
+import Icon, { IconName } from '../Icon/icon'
 
 type InputSize = 'lg' | 'sm'
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLElement>, 'size' > {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' > {
   /**是否禁用 Input */
   disabled?: boolean;
   /**设置 input 大小，支持 lg 或者是 sm */
   size?: InputSize;
   /**添加图标，在右侧悬浮添加一个图标，用于提示 */
-  icon?: IconProp;
+  icon?: IconName;
   /**添加前缀 用于配置一些固定组合 */
   prepend?: string | ReactElement;
   /**添加后缀 用于配置一些固定组合 */
@@ -23,7 +22,7 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLElement>, 'size
  * 
  * ~~~js
  * // 这样引用
- * import { Input } from 'vikingship'
+ * import { Input } from '@guiwzh/small-design'
  * ~~~
  * 
  * 支持 HTMLInput 的所有基本属性
@@ -69,5 +68,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>((props, ref) => {
     </div>
   )
 })
+
+Input.displayName = 'Input'
 
 export default Input;

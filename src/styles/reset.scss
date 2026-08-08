@@ -1,0 +1,10 @@
+// 可选的全局 reset（Bootstrap Reboot 的一个精简分支）。
+//
+// 这份样式会改写宿主应用的全局元素（body、h1~h6、a、ul、img、table…），
+// 因此不再包含在 index.css 里，改为单独产出，由使用方自行决定要不要引：
+//
+//   import '@guiwzh/small-design/dist/reset.css'
+//
+// 组件本身并不需要它 —— 所需的基线样式已经收在 _base.scss 里，且只作用于本库的类名。
+@import "variables";
+@import "normalize";

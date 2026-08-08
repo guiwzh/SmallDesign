@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 
-interface LazyloadProps {
+export interface LazyloadProps {
   className?: string;
   style?: CSSProperties;
   placeholder?: ReactNode;
@@ -35,19 +35,23 @@ const Lazyload: FC<LazyloadProps> = (props) => {
 
   const elementObserver = useRef<IntersectionObserver>();
 
+  //调用方通常传内联函数，放进依赖数组会导致父组件每重渲染一次就重建一个 observer
+  //并重复触发一次回调，这里用 ref 固定住
+  const onContentVisibleRef = useRef(onContentVisible);
+  onContentVisibleRef.current = onContentVisible;
+
   useEffect(() => {
+    //已经可见就不必再观察了
+    if (visible) return;
+
     function lazyLoadHandler(entries: IntersectionObserverEntry[]) {
       const [entry] = entries;
       const { isIntersecting } = entry;
 
       if (isIntersecting) {
         setVisible(true);
-        onContentVisible?.();
-
-        const node = containerRef.current;
-        if (node && node instanceof HTMLElement) {
-          elementObserver.current?.unobserve(node);
-        }
+        onContentVisibleRef.current?.();
+        elementObserver.current?.disconnect();
       }
     }
 
@@ -67,11 +71,9 @@ const Lazyload: FC<LazyloadProps> = (props) => {
       elementObserver.current.observe(node);
     }
     return () => {
-      if (node && node instanceof HTMLElement) {
-        elementObserver.current?.unobserve(node);
-      }
+      elementObserver.current?.disconnect();
     };
-  }, [offset, onContentVisible]);
+  }, [offset, visible]);
 
   const styles = { height, width, ...style };
 

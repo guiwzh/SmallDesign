@@ -1,8 +1,9 @@
 // config
 @import "variables";
 
-//layout
-@import "normalize";
+//组件自身所需的最小基线样式（只作用于本库类名）
+//全局 reset 已拆出为独立的 dist/reset.css，按需引入
+@import "base";
 
 //mixin
 @import "mixin";
@@ -32,5 +33,3 @@
 
 //progress
 @import "../components/Progress/style";
-
-@import "../components/Signature/style"

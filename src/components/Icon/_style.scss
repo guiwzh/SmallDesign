@@ -1,5 +1,27 @@
+.viking-icon {
+  display: inline-block;
+  vertical-align: -0.125em; //与相邻文字基线对齐
+  overflow: visible;
+}
+
 @each $key, $val in $theme-colors {//通过each遍历 theme-colors的键值对，循环创建多个类的CSS样式
   .icon-#{$key} {
     color: $val;
+  }
+}
+
+//取代原先 FontAwesome 提供的 fa-spin
+@keyframes viking-icon-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.icon-spin {
+  animation: viking-icon-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-spin {
+    animation-duration: 2.5s;
   }
 }

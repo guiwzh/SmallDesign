@@ -16,22 +16,24 @@ npm install @guiwzh/small-design
 npm install react react-dom
 ```
 
-部分组件需要额外依赖（可选）：
-
-```bash
-# Upload 组件需要
-npm install axios
-
-# KeepAlive 组件需要
-npm install react-router-dom
-```
-
 ## 使用
 
 ```tsx
 import { Button, Menu, AutoComplete } from '@guiwzh/small-design'
 import '@guiwzh/small-design/dist/index.css'
 ```
+
+### 样式说明
+
+`dist/index.css` **只包含组件自身的样式**，所有选择器都限定在本库的类名下，不会改动你项目里的 `body`、`h1`~`h6`、`a`、`ul` 等全局元素。
+
+如果你的项目还没有任何 CSS reset，可以另外引入本库附带的那份（基于 Bootstrap Reboot）：
+
+```tsx
+import '@guiwzh/small-design/dist/reset.css'  // 可选
+```
+
+它会改写全局元素样式，**引入前请确认不会和你现有的样式方案冲突**。组件本身不依赖它。
 
 ## 组件列表
 
@@ -93,7 +95,19 @@ import '@guiwzh/small-design/dist/index.css'
 | onError | 请求错误回调 | `(error: unknown) => void` | - |
 | renderOption | 自定义建议项渲染 | `(item: DataSourceType) => ReactElement` | - |
 | debounceTime | 防抖时间(ms) | `number` | `300` |
-| expireTime | 缓存过期时间(ms) | `number` | `3600000` |
+| expireTime | 缓存过期时间(ms)，设为 `0` 可关闭缓存 | `number` | `3600000` |
+| cacheKey | 缓存分区名 | `string` | `'default'` |
+
+建议结果会缓存到 `localStorage`，键名统一带 `small-design:autocomplete:` 前缀，不会与你自己存的数据冲突。
+
+同一页面上若有多个数据源不同的 `AutoComplete`，**必须给它们传不同的 `cacheKey`**，否则相同的查询词会读到对方的结果：
+
+```tsx
+<AutoComplete cacheKey="city" fetchSuggestions={searchCity} />
+<AutoComplete cacheKey="user" fetchSuggestions={searchUser} />
+```
+
+不想要缓存就传 `expireTime={0}`。
 
 ### Upload
 
@@ -121,16 +135,46 @@ import '@guiwzh/small-design/dist/index.css'
 | onExceed | 超出限制回调 | `(message: string) => void` | - |
 | drag | 是否启用拖拽上传 | `boolean` | `false` |
 | multiple | 是否支持多文件 | `boolean` | `false` |
-| maxsize | 文件大小限制(MB) | `number` | - |
-| maxnum | 文件数量限制 | `number` | - |
+| accept | 接受的文件类型，点选与拖拽两条路径都会校验 | `string` | - |
+| maxsize | 单个文件大小限制(MB) | `number` | - |
+| maxnum | 文件数量上限，按列表**累计**计算 | `number` | - |
+| limit | 并发请求数上限 | `number` | `Infinity` |
+| failednums | 失败重试次数 | `number` | `0` |
+| customRequest | 自定义上传实现 | `(options: UploadRequestOptions) => UploadRequestReturn` | 内置 XHR |
+| onRemove | 移除文件回调 | `(file: UploadFile) => void` | - |
+
+几点行为说明：
+
+- `beforeUpload` 返回 `Promise<File>` 时，**会采用 resolve 出来的文件**上传，可用于压缩、改名等场景；返回 `false` 或 reject 则跳过该文件。
+- `maxnum` 按列表里已有的文件累计校验，超出时整批拒绝并触发 `onExceed`。
+- `accept` 对拖拽进来的文件同样生效（原生 `<input accept>` 管不到拖拽）。
+- `multiple` 为 `false` 时，一次拖入多个文件只会取第一个。
 
 ### Icon
 
-基于 FontAwesome 的图标组件，支持主题色。
+内置图标组件，基于内联 SVG，**无任何外部图标库依赖**，装上即可用。
 
 ```tsx
-<Icon icon="coffee" theme="primary" size="2x" />
+<Icon icon="spinner" spin theme="primary" />
+<Icon icon="check-circle" theme="success" />
 ```
+
+| 属性 | 说明 | 类型 | 默认值 |
+|------|------|------|--------|
+| icon | 图标名 | `IconName` | 必填 |
+| theme | 主题色 | `ThemeProps` | - |
+| spin | 持续旋转，用于 loading | `boolean` | `false` |
+| title | 无障碍标题，传了才会暴露给读屏软件 | `string` | - |
+
+内置 7 个图标：`file-alt`、`spinner`、`check-circle`、`times-circle`、`times`、`angle-down`、`search`。
+
+图标尺寸跟随字号（`1em`），颜色走 `currentColor`，所以用普通 CSS 就能控制：
+
+```tsx
+<Icon icon="search" style={{ fontSize: 24, color: '#f60' }} />
+```
+
+需要其它图标时，直接写自己的 SVG 即可 —— 本库不再承担图标集的职责。
 
 ### Input
 
@@ -141,30 +185,14 @@ import '@guiwzh/small-design/dist/index.css'
 <Input icon="search" />
 ```
 
+`icon` 取值为内置图标名（`IconName`）。
+
 ### Progress
 
 进度条组件。
 
 ```tsx
 <Progress percent={60} theme="success" />
-```
-
-### Signature
-
-基于 Canvas 的手写签名板，支持笔触切换、清除和保存。
-
-```tsx
-<Signature onSave={(dataUrl) => {}} width={400} height={200} />
-```
-
-### VirtualList
-
-虚拟滚动列表，只渲染可视区域内的列表项。
-
-```tsx
-<VirtualList containerHeight={400} itemHeight={50} itemCount={10000}>
-  <MyListItem />
-</VirtualList>
 ```
 
 ### LazyLoad
@@ -175,16 +203,6 @@ import '@guiwzh/small-design/dist/index.css'
 <LazyLoad>
   <img src="large-image.jpg" />
 </LazyLoad>
-```
-
-### KeepAlive
-
-路由级组件缓存，类似 Vue 的 `<keep-alive>`。
-
-```tsx
-<KeepAliveLayout keepPaths={['/home', /^\/detail/]}>
-  <Outlet />
-</KeepAliveLayout>
 ```
 
 ### Transition
